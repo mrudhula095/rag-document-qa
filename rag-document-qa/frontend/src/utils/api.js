@@ -2,10 +2,10 @@ import axios from "axios";
 
 const api = axios.create({
   baseURL: process.env.REACT_APP_API_URL || "/api",
-  timeout: 60000,
+  timeout: 180000,
 });
 
-// ── Documents ─────────────────────────────────────────────────────────────────
+// ---- Documents ----------------------------------------------------------
 
 export const uploadDocument = async (file, onProgress) => {
   const formData = new FormData();
@@ -21,6 +21,11 @@ export const uploadDocument = async (file, onProgress) => {
   return res.data;
 };
 
+export const fetchDocumentStatus = async (docId) => {
+  const res = await api.get(`/documents/${docId}/status`);
+  return res.data;
+};
+
 export const fetchDocuments = async () => {
   const res = await api.get("/documents/");
   return res.data.documents;
@@ -31,7 +36,7 @@ export const deleteDocument = async (docId) => {
   return res.data;
 };
 
-// ── Query ─────────────────────────────────────────────────────────────────────
+// ---- Query --------------------------------------------------------------
 
 export const queryDocuments = async ({ query, docIds, topK = 5, history = [] }) => {
   const res = await api.post("/query/", {

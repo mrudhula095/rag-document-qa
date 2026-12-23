@@ -3,7 +3,8 @@ import uuid
 from flask import Blueprint, request, jsonify, current_app
 from werkzeug.utils import secure_filename
 from services.document_service import (
-    process_and_store,
+    start_indexing,
+    get_job,
     list_documents,
     delete_document,
     file_hash,
@@ -26,7 +27,7 @@ def upload_document():
     if not file.filename:
         return jsonify({"error": "Empty filename"}), 400
     if not allowed_file(file.filename):
-        return jsonify({"error": f"Unsupported file type. Allowed: pdf, txt, md, docx"}), 400
+        return jsonify({"error": "Unsupported file type. Allowed: pdf, txt, md, docx"}), 400
 
     upload_dir = current_app.config["UPLOAD_FOLDER"]
     os.makedirs(upload_dir, exist_ok=True)
@@ -37,11 +38,21 @@ def upload_document():
     file.save(save_path)
 
     try:
-        result = process_and_store(save_path, filename, doc_id)
-        return jsonify({"success": True, "document": result}), 201
+        # Indexing runs in the background so large files do not time out.
+        job = start_indexing(save_path, filename, doc_id)
+        return jsonify({"success": True, "document": job}), 202
     except Exception as e:
-        os.remove(save_path)
+        if os.path.exists(save_path):
+            os.remove(save_path)
         return jsonify({"error": str(e)}), 500
+
+
+@documents_bp.route("/<doc_id>/status", methods=["GET"])
+def document_status(doc_id: str):
+    job = get_job(doc_id)
+    if job is None:
+        return jsonify({"error": "Unknown document or server was restarted"}), 404
+    return jsonify(job)
 
 
 @documents_bp.route("/", methods=["GET"])
